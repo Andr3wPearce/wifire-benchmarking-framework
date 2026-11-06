@@ -30,6 +30,8 @@ from pathlib import Path
 
 import dagster as dg
 
+# TEMP(single-tenant): ME is a name prefix on jobs, assets and storage paths, a convention only;
+# everyone shares one dashboard login. Real isolation comes with multi-tenancy (CILogon).
 ME = "__ME__"
 WF = "__WF__"
 IMAGES = __IMAGES__              # {image family: image reference}
@@ -44,6 +46,8 @@ S3_PREFIX = f"{ME}/bench/artifacts"
 CODE_DIR = Path("/tmp/bench/code")
 GROUP = f"{ME}_{WF}"
 FIRES = dg.StaticPartitionsDefinition(sorted(PLAN["fires"]))
+# TEMP(lfps-email): the email LANDFIRE's service requires rides in as a run tag, so it shows on the
+# shared dashboard. Goes away with a service account or a server-side secret.
 TAG_EMAIL = "bench/lfps_email"   # run tag carrying the email LANDFIRE's service requires
 UNAVAILABLE_EXIT = 3             # a block's exit code for "this fire doesn't have what I need"
 # the badges each asset shows in Dagster's lineage graph: its block's kind (`auto` steps, which the

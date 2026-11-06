@@ -31,7 +31,7 @@ sys.path[:0] = ["src", "deploy/wstc"]
 from bench import wstc
 from dagster_client import Dagster
 
-d = Dagster(password=getpass.getpass())
+d = Dagster(password=getpass.getpass())       # TEMP(single-tenant): one shared dashboard login
 path, cp = wstc.build_workflow_file("workflows/elmfire_reported_ignition.yaml", ["hughes"], "apearce",
                                     "deploy/wstc/build", wstc.image_refs("a3pearce"))
 d.upload(str(path))

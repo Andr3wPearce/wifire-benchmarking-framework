@@ -13,7 +13,7 @@ import os
 
 import dagster as dg
 
-ME = "__ME__"
+ME = "__ME__"                    # TEMP(single-tenant): a name prefix, not isolation
 NAME = "__NAME__"
 PREFIX = "__PREFIX__"
 FILES = __FILES__                # {file name: base64 of its bytes}

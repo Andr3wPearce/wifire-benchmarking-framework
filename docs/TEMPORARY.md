@@ -12,13 +12,15 @@ Tag new temporary code the same way, on the line (or the comment above it).
 | Tag | What | Goes away when |
 |---|---|---|
 | `TEMP(shared-volume)` | artifacts live on the WSTC shared volume (`/opt/dagster/shared/storage/<me>/bench`): not backed up, 10 GiB shared by all users, anyone with the dashboard password can overwrite it | reads and reuse come from S3 too. Finished artifacts are already written through to the S3 bucket under the same identity paths (`blocks/lib/s3_store.py`); the volume would then be scratch only |
+| `TEMP(single-tenant)` | everyone uses the WSTC dashboard's one shared login (`deploy/wstc/dagster_client.py`, vendored unchanged), and `<me>` is only a name prefix on jobs, assets and storage paths: nothing stops one user overwriting another's | multi-tenancy with CILogon: each user sees and runs only their own |
+| `TEMP(lfps-email)` | LANDFIRE's LFPS needs an email; it comes from `.bench.local` (never committed) and rides in as the run tag `bench/lfps_email`, so it shows on the shared dashboard | a service account, or the email as a server-side secret the step pod reads |
 
 ## Known limits (not tagged, by design for now)
 
 | Limit | Why | Next |
 |---|---|---|
 | The fires are fixed when a workflow is compiled | static partitions | dynamic partitions once there is an API, so adding a fire doesn't mean re-uploading |
-| Cases are written by hand | two fires so far | generate them from the lab's benchmark geopackage (Centers, NGFS, IRWIN, Perimeters layers) |
+| Cases are written by hand | four fires so far (Hughes, Kenneth, Madre, Sandia), values copied from the lab's fire-groupings geopackage | host the case data (Wildfire Commons, STAC or S3) and generate cases from it instead of passing geopackages around |
 | The model's `duration_min` is set by hand in the workflow | one value per recipe | default it from each case's `reference.observed_utc` (scoring already happens at that time; a run that ends too early is unavailable) |
 | One Dagster run per fire | fine for a few fires; WSTC allows 4 runs at once for everyone | batch many fires into one run |
 | Runs are launched from the notebook | there is no API yet | the API takes "workflow X on fires A, B, C" |
