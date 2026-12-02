@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 from blockkit import Unavailable, t0
+from quicklook import domain_features, guarded, map_link, osm_link, save
 
 
 def run(step: dict, log) -> dict:
@@ -26,5 +27,9 @@ def run(step: dict, log) -> dict:
         "features": [{"type": "Feature",
                       "properties": {"time_min": minutes, "time_utc": p["time_utc"], "source": p.get("source", "")},
                       "geometry": {"type": "Point", "coordinates": [p["lon"], p["lat"]]}}]}))
+    guarded(log, lambda: save(out, (
+        f"**{which}** ignition at {p['lat']:.5f}, {p['lon']:.5f} ({osm_link(p['lat'], p['lon'])}), "
+        f"{p['time_utc']} = {minutes:+.1f} min after t0. Source: {p.get('source', '')}.\n\n"
+        + map_link(domain_features(case), "every ignition point of this fire and the domain on a map"))))
     return {"which": which, "lat": p["lat"], "lon": p["lon"], "time_utc": p["time_utc"],
             "time_min": round(minutes, 1), "source": p.get("source", "")}

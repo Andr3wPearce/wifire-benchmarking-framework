@@ -123,8 +123,8 @@ RUNNER = BLOCKS_DIR / "lib" / "run_block.py"
 # the write-through copy of finished artifacts to S3, run by the template after every step
 S3_STORE = BLOCKS_DIR / "lib" / "s3_store.py"
 # shared modules that don't shape any artifact's content, so changing them rebuilds nothing:
-# the HTTP session (retries) and the runner (provenance)
-NOT_IN_IDENTITY = {"http_session", "run_block", "s3_store"}
+# the HTTP session (retries), the runner (provenance), the S3 copy, the quick looks (pictures)
+NOT_IN_IDENTITY = {"http_session", "run_block", "s3_store", "quicklook"}
 
 
 def block_code(block: str) -> Path:

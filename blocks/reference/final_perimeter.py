@@ -14,6 +14,27 @@ import numpy as np
 
 from blockkit import Unavailable, case_grid, geojson_crs, write_tif
 from http_session import session
+from quicklook import any_pool, guarded, ignition_cells, mark, outline, save, step_for, swatch
+
+
+BURNED, EDGE, BACKGROUND = (220, 70, 40), (110, 20, 10), (238, 236, 230)
+
+
+def _quicklook(out: Path, case: dict, mask: np.ndarray, transform, ha: float) -> None:
+    """The observed perimeter on the whole case grid (so its distance to the domain edge
+    shows), with the ignition points."""
+    k = step_for(mask.shape)
+    burned = any_pool(mask, k)
+    rgb = np.empty(burned.shape + (3,), np.uint8)
+    rgb[:] = BACKGROUND
+    rgb[burned] = BURNED
+    rgb[outline(burned)] = EDGE
+    rgb[[0, -1], :] = rgb[:, [0, -1]] = (120, 120, 120)          # the domain edge
+    for rc in ignition_cells(case, transform, k).values():
+        mark(rgb, rc)
+    ref = case.get("reference") or {}
+    save(out, f"{swatch(BURNED)} observed burned area, {ha:,.1f} ha, at {ref.get('observed_utc', '?')} "
+              f"({ref.get('source', '')}). The grey frame is the domain edge; + marks the ignition points.", rgb)
 
 
 def run(step: dict, log) -> dict:
@@ -51,4 +72,5 @@ def run(step: dict, log) -> dict:
         if edge:
             log("WARNING: the reference perimeter touches the domain edge; raise case.domain_buffer_km "
                 "(or set case.domain_wgs84)")
+    guarded(log, lambda: _quicklook(out, case, mask, transform, ha))
     return {"burned_area_ha": round(ha, 1), "features": len(geoms), "source_crs": frm}

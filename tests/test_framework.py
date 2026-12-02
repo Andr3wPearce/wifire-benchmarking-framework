@@ -157,11 +157,11 @@ def test_landfire_identity_ignores_what_cannot_change_it():
 
 def test_a_blocks_identity_is_its_file_and_the_shared_code_that_shapes_its_data():
     names = lambda b: {f.name for f in wstc.code_closure(wstc.block_code(b))}
-    assert names("landfire") == {"landfire.py", "blockkit.py", "http_session.py", "conventions.py"}
+    assert names("landfire") == {"landfire.py", "blockkit.py", "http_session.py", "conventions.py", "quicklook.py"}
     assert names("iou") == {"iou.py", "scoring.py", "blockkit.py", "conventions.py"}
     assert names("elmfire") == {"elmfire.py"}
-    # the HTTP session (retries) ships with landfire but is not part of its identity
-    assert "http_session" in wstc.NOT_IN_IDENTITY and "run_block" in wstc.NOT_IN_IDENTITY
+    # the HTTP session (retries) and the quick looks ship with landfire but are not part of its identity
+    assert {"http_session", "run_block", "quicklook"} <= wstc.NOT_IN_IDENTITY
     hashes = {b: wstc.block_code_hash(b) for b in ["landfire", "station_wind", "iou", "area_bias", "reproject"]}
     assert len(set(hashes.values())) == len(hashes)
 
@@ -194,7 +194,7 @@ def test_compiled_file_partitions_by_fire_and_gives_each_step_its_blocks_image(t
     assert set(mod.CODE) == {"landfire.py", "roads_override.py", "station_wind.py", "fixed_moisture.py",
                              "case_ignition.py", "reproject.py", "elmfire.py", "final_perimeter.py",
                              "iou.py", "area_bias.py", "scoring.py", "blockkit.py", "http_session.py",
-                             "run_block.py", "s3_store.py", "conventions.py", "previews.py"}
+                             "run_block.py", "s3_store.py", "conventions.py", "previews.py", "quicklook.py"}
 
 
 # ---------------------------------------------------------------- conventions

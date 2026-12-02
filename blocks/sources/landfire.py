@@ -19,6 +19,7 @@ import numpy as np
 
 from blockkit import case_grid, read_tif, write_tif
 from http_session import session
+from quicklook import domain_features, fuel_legend, fuel_map, guarded, map_link, save
 
 LFPS = "https://lfps.usgs.gov/api/job"
 # our layer name -> (LFPS product suffix, canonical file, scale to SI, dtype)
@@ -39,6 +40,21 @@ def lfps_product(layer: str, version: str) -> str:
     """'fbfm40', '2024' -> 'LF2024_FBFM40' (elevation always from LF 2020)."""
     suffix = LANDFIRE_LAYERS[layer][0]
     return f"LF{LANDFIRE_TOPO_VERSION if layer == 'elevation' else version}_{suffix}"
+
+
+def _quicklook_md(out: Path, case: dict, fuel: np.ndarray, shape) -> str:
+    """Fuel groups and models, the other layers' ranges, and the domain on a map."""
+    rows = ["| layer | min | median | max |", "|---|---|---|---|"]
+    for tif in sorted(out.glob("*.tif")):
+        if tif.stem == "fuel_model_fbfm40":
+            continue
+        a = np.asarray(read_tif(tif), dtype="float64")
+        a = a[np.isfinite(a)]
+        if a.size:
+            rows.append(f"| {tif.stem} | {a.min():.4g} | {np.median(a):.4g} | {a.max():.4g} |")
+    return (f"**Fuels** on the case grid ({shape[0]} x {shape[1]} cells, {case['resolution_m']} m). "
+            f"+ marks the ignition points.\n\n{fuel_legend(fuel)}\n\n" + "\n".join(rows)
+            + "\n\n" + map_link(domain_features(case), "domain and ignition points on a map"))
 
 
 def run(step: dict, log) -> dict:
@@ -126,5 +142,6 @@ def run(step: dict, log) -> dict:
     fuel = np.asarray(read_tif(out / "fuel_model_fbfm40.tif"))
     codes, counts = np.unique(fuel, return_counts=True)
     top = sorted(zip(counts.tolist(), codes.tolist()), reverse=True)[:5]
+    guarded(log, lambda: save(out, _quicklook_md(out, case, fuel, shape), fuel_map(fuel, case, transform)))
     return {"lfps_job": job, "products": products, "grid": f"{shape[0]} x {shape[1]} cells",
             "download_s": round(time.time() - t_start), "top_fuel_models": str(top), **notes}

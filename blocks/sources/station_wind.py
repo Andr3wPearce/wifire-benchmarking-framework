@@ -14,6 +14,7 @@ import numpy as np
 
 from blockkit import Unavailable, grid_convergence_deg, t0
 from http_session import session
+from quicklook import bar, guarded, osm_link, save, toward_arrow
 
 IEM = "https://mesonet.agron.iastate.edu"
 KNOT_MS = 0.514444
@@ -25,6 +26,22 @@ def _km(lat1, lon1, lat2, lon2):
     a = (math.sin((lat2 - lat1) * p / 2) ** 2
          + math.cos(lat1 * p) * math.cos(lat2 * p) * math.sin((lon2 - lon1) * p / 2) ** 2)
     return 12742 * math.asin(math.sqrt(a))
+
+
+def _quicklook_md(series, case, sid, sname, slat, slon, dist, conv) -> str:
+    """The hourly wind as a table: speed with a bar, direction with an arrow (blowing toward)."""
+    top = max([h["gust_10m"] or 0 for h in series] + [h["wind_speed_10m"] for h in series])
+    rows = ["| UTC | h after t0 | speed m/s | | from ° | blowing | gust m/s | reports |", "|---|---|---|---|---|---|---|---|"]
+    start = t0(case)
+    for h in series:
+        when = datetime.fromisoformat(h["time_utc"].replace("Z", "+00:00"))
+        gust = "" if h["gust_10m"] is None else f"{h['gust_10m']:.1f}"
+        rows.append(f"| {when:%m-%d %H:%M} | {(when - start).total_seconds() / 3600:+.1f} | {h['wind_speed_10m']:.1f} "
+                    f"| {bar(h['wind_speed_10m'], top)} | {h['wind_from_direction']:.0f} "
+                    f"| {toward_arrow(h['wind_from_direction'])} | {gust} | {h['reports']} |")
+    return (f"**Station {sid}** {sname}, {dist:.0f} km from the domain centre ({osm_link(slat, slon, 11)}). "
+            f"Uniform over the domain. Directions are from grid north (grid convergence {conv:+.2f}°); "
+            f"the arrow points where the wind blows to, up = grid north.\n\n" + "\n".join(rows))
 
 
 def run(step: dict, log) -> dict:
@@ -92,6 +109,7 @@ def run(step: dict, log) -> dict:
         "units": {"wind_speed_10m": "m/s", "wind_from_direction": "deg from grid north (from)"},
         "hours": series}, indent=1))
     spd = [h["wind_speed_10m"] for h in series]
+    guarded(log, lambda: save(out, _quicklook_md(series, case, sid, sname, slat, slon, dist, conv)))
     return {"station": f"{sid} {sname} ({dist:.0f} km)", "reports": len(obs), "hours": len(series),
             "mean_wind_ms": round(float(np.mean(spd)), 1), "max_wind_ms": round(max(spd), 1),
             "first_hour_from_deg": series[0]["wind_from_direction"],

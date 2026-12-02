@@ -212,6 +212,15 @@ def _meta(v):
     return v if isinstance(v, str) and len(v) < 2000 else json.dumps(v, default=str)[:2000]
 
 
+def _quicklook(path: str) -> str | None:
+    """The artifact's quick look (blocks/lib/quicklook.py): its picture, then its text."""
+    d = ART / path
+    png, text = d / "quicklook.png", d / "quicklook.md"
+    parts = ([f"![quick look](data:image/png;base64,{base64.b64encode(png.read_bytes()).decode()})"]
+             if png.exists() else []) + ([text.read_text()] if text.exists() else [])
+    return "\n\n".join(parts) or None
+
+
 def _provenance(done: dict, reused: bool, path: str, identity: str) -> dict:
     """What every materialization records about where its artifact came from."""
     md = {**{k: _meta(v) for k, v in done.get("summary", {}).items()},
@@ -219,6 +228,8 @@ def _provenance(done: dict, reused: bool, path: str, identity: str) -> dict:
           "built_by_run": done.get("run_id", "")[:8], "build_s": done.get("seconds")}
     if done.get("unavailable"):
         md["unavailable"] = done["unavailable"]
+    elif look := _quicklook(path):
+        md["quick look"] = dg.MetadataValue.md(look)
     s3 = done.get("s3") or {}
     if s3:
         md["s3"] = s3.get("uri") or s3.get("status")

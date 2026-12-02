@@ -168,3 +168,60 @@ def test_scores_are_taken_at_the_reference_observation_time(tmp_path):
     assert score(None)["iou"] == 0.5                       # no observation time: everything burned
     with pytest.raises(kit.Unavailable, match="longer duration_min"):
         score("2025-01-22T23:53:00Z")                      # observed at 300 min, the run stopped at 180
+
+
+def _read_png(path):
+    """Decode the quick look's PNG (8-bit RGB, filter 0: what quicklook.png_bytes writes)."""
+    import struct
+    import zlib
+    b = Path(path).read_bytes()
+    assert b[:8] == b"\x89PNG\r\n\x1a\n"
+    w, h = struct.unpack(">II", b[16:24])
+    i, idat = 8, b""
+    while i < len(b):
+        n = struct.unpack(">I", b[i:i + 4])[0]
+        tag, data = b[i + 4:i + 8], b[i + 8:i + 8 + n]
+        assert zlib.crc32(tag + data) == struct.unpack(">I", b[i + 8 + n:i + 12 + n])[0], tag
+        idat += data if tag == b"IDAT" else b""
+        i += 12 + n
+    rows = np.frombuffer(zlib.decompress(idat), np.uint8).reshape(h, 1 + w * 3)
+    return rows[:, 1:].reshape(h, w, 3)
+
+
+def test_quick_looks_show_each_step_and_change_no_data(tmp_path, landscape):
+    import quicklook
+    roads = tmp_path / "roads"
+    run_block("roads_override", roads, params={"replacement_fuel": "GR2"}, inputs={"in": str(landscape)})
+    img = _read_png(roads / "quicklook.png")
+    assert max(img.shape[:2]) <= quicklook.MAX_PX
+    assert ((img == (230, 0, 230)).all(axis=2)).any()                  # the changed road cells
+    assert ((img == (0, 0, 0)).all(axis=2)).any()                      # the ignition mark
+    md = (roads / "quicklook.md").read_text()
+    assert "grass (GR)" in md and "water (NB8)" in md and "GR2 (102)" in md
+
+    run_block("case_ignition", tmp_path / "ign_raw", params={"which": "reported"})
+    run_block("reproject", tmp_path / "ign", inputs={"in": str(tmp_path / "ign_raw")})
+    md = (tmp_path / "ign" / "quicklook.md").read_text()                # carried through the reproject
+    assert "openstreetmap.org" in md and "geojson.io" in md and "+30.0 min" in md
+
+    import station_wind
+    hours = [{"time_utc": f"2025-01-22T{18 + h:02d}:00:00Z", "wind_speed_10m": 2.0 * h,
+              "wind_from_direction": 40.0, "gust_10m": None if h else 3.0, "reports": 1} for h in range(6)]
+    md = station_wind._quicklook_md(hours, CASE, "KXYZ", "Test Field", 34.6, -118.5, 12.0, 3.1)
+    assert md.count("| ↙ |") == 6 and "▁" in md and "█" in md          # NE wind blows toward the SW
+
+    lat, lon = IGNITION
+    ref = tmp_path / "ref.geojson"
+    ref.write_text(json.dumps({"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {},
+        "geometry": {"type": "Polygon", "coordinates": [[[lon - 0.01, lat - 0.01], [lon + 0.01, lat - 0.01],
+                     [lon + 0.01, lat + 0.01], [lon - 0.01, lat + 0.01], [lon - 0.01, lat - 0.01]]]}}]}))
+    case = {**CASE, "reference": {"observed_utc": "2025-01-22T20:00:00Z", "source": "test"}}
+    runner.execute({"block": "final_perimeter", "case": case, "out_dir": str(tmp_path / "reference"),
+                    "inputs": {"file": str(ref)}}, lambda *_: None)
+    img = _read_png(tmp_path / "reference" / "quicklook.png")
+    assert ((img == (220, 70, 40)).all(axis=2)).any() and (img[0] == 120).all()   # burned, domain edge
+
+    # a broken quick look is logged, never fatal
+    said = []
+    quicklook.guarded(said.append, lambda: 1 / 0)
+    assert said and "ZeroDivisionError" in said[0]
