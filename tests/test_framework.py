@@ -66,18 +66,41 @@ def test_a_workflow_is_one_recipe(tmp_path):
         load_workflow(sweep)
 
 
-def test_case_defaults_and_domain_from_reference_plus_buffer(tmp_path):
+def test_case_defaults_and_domain_from_ignitions_plus_buffer():
     c = hughes()
-    assert c["crs"] == "EPSG:5070" and c["name"] == "hughes"
-    ref = tmp_path / "ref.geojson"
-    ref.write_text(json.dumps(REFERENCE))
-    no_domain = {k: v for k, v in c.items() if k != "domain_wgs84"}
-    no_domain["reference"] = {"file": str(ref)}
-    w, s, e, n = domain_wgs84(no_domain)
-    assert w < -118.60 and e > -118.55 and s < 34.52 and n > 34.57          # bbox + buffer
-    assert abs((n - 34.57) - 5 / 111) < 1e-3                                  # 5 km default
+    assert c["crs"] == "EPSG:5070" and c["name"] == "hughes" and "domain_wgs84" not in c
+    lons = [i["lon"] for i in c["ignitions"].values()]
+    lats = [i["lat"] for i in c["ignitions"].values()]
+    w, s, e, n = domain_wgs84(c)
+    assert w < min(lons) and e > max(lons) and s < min(lats) and n > max(lats)   # every point, + buffer
+    assert abs((n - max(lats)) - 10 / 111) < 1e-3                                 # 10 km default
+    w2, s2, e2, n2 = domain_wgs84(hughes(domain_buffer_km=3))                     # the buffer is a parameter
+    assert abs((n2 - max(lats)) - 3 / 111) < 1e-3 and w2 > w
+    assert domain_wgs84(hughes(domain_wgs84=[-118.7, 34.4, -118.4, 34.7])) == [-118.7, 34.4, -118.4, 34.7]
     with pytest.raises(ValueError, match="no domain"):
-        case_for_workflow({**no_domain, "reference": {}}, workflow())
+        case_for_workflow(hughes(ignitions={}), workflow())
+
+
+def test_the_domain_does_not_depend_on_the_reference(tmp_path):
+    far = copy.deepcopy(REFERENCE)
+    far["features"][0]["geometry"]["coordinates"] = [[[x + 1, y + 1] for x, y in ring]
+                                                     for ring in far["features"][0]["geometry"]["coordinates"]]
+    ref = tmp_path / "far.geojson"
+    ref.write_text(json.dumps(far))
+    assert domain_wgs84(hughes(reference={"file": str(ref)})) == domain_wgs84(hughes(reference={}))
+
+
+def test_modeling_never_sees_the_reference():
+    cp = wstc.compile_plan(load_workflow(WORKFLOW), {"hughes": hughes()}, "test")
+    f = cp["fires"]["hughes"]
+    assert all("reference" not in st["payload"]["case"] for st in f["steps"].values())
+    assert "reference" not in f["run"]["run_json"]["case"]
+    assert f["reference"]["payload"]["case"]["reference"]["observed_utc"]       # scoring still gets it
+    moved = hughes()
+    moved["reference"] = {**moved["reference"], "observed_utc": "2025-01-22T23:00:00Z"}
+    a, run_a = _identities(WORKFLOW, hughes())
+    b, run_b = _identities(WORKFLOW, moved)
+    assert a == b and run_a == run_b                                             # new observation: no rerun
 
 
 # ---------------------------------------------------------------- resolver

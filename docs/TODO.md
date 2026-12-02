@@ -18,9 +18,9 @@ Detail: `docs/next_steps.md` §1.
 - [ ] **The benchmarking workflow fixes the scoring grid.** Leaning: yes (today
       scores at different resolutions aren't comparable: the reference is rasterized
       on each workflow's grid).
-- [ ] **The domain leak.** A case's default domain is the reference perimeter's
-      bounding box plus 5 km, so modeling sees where the fire went. Derive it from
-      the ignition instead, and never pass observation facts to modeling.
+- [x] **The domain leak.** Fixed: the default domain is the ignition points'
+      bounding box plus `domain_buffer_km` (10 km), and sources, methods and the
+      model get the case without `reference`.
 - [ ] **Freezing.** Leaning: drafts mutable, `published: true` freezes, fixes mean a
       new version.
 - [ ] **Who publishes.** A lab decision, not an engineering one.
@@ -49,9 +49,10 @@ Detail: `docs/metrics_contract.md`.
 ### Identity hashes more of the case than steps read
 Detail: `docs/TEMPORARY.md`, Known limits.
 
-- [ ] Prediction hashes the whole case (incl. `reference` and every `ignitions`
-      entry); the ignition slot's `CASE_KEYS` include all `ignitions`. Fixing
-      `observed_utc` or adding an ignition point reruns the model.
+- [ ] Prediction hashes every `ignitions` entry (not only the chosen one); the
+      ignition slot's `CASE_KEYS` include all `ignitions`. Adding an ignition point
+      reruns the model. (It no longer hashes `reference`. Adding a point also moves
+      the derived domain, so that part of the rerun is real.)
 
 ### Scaling on WSTC
 Detail: `docs/next_steps.md` §6. Not needed for two fires.

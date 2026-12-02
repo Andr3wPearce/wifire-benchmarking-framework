@@ -6,7 +6,7 @@
 incident: SANDIA
 t0: "2025-10-07T22:20:06Z"          # simulation clock zero (UTC): IRWIN discovery (2025-CASDU-021862)
 window_h: 24
-# no domain_wgs84: the domain is the reference perimeter's bounding box + domain_buffer_km (5 km)
+# no domain_wgs84: the domain is the ignition points' bounding box + domain_buffer_km (10 km)
 
 ignitions:
   reported:                          # the ignition the earlier benchmark used (geopackage Centers layer)

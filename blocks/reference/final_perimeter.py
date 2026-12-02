@@ -49,5 +49,6 @@ def run(step: dict, log) -> dict:
         rows, cols = np.nonzero(mask)
         edge = rows.min() == 0 or cols.min() == 0 or rows.max() == shape[0] - 1 or cols.max() == shape[1] - 1
         if edge:
-            log("WARNING: the reference perimeter touches the domain edge; widen case.domain_wgs84")
+            log("WARNING: the reference perimeter touches the domain edge; raise case.domain_buffer_km "
+                "(or set case.domain_wgs84)")
     return {"burned_area_ha": round(ha, 1), "features": len(geoms), "source_crs": frm}

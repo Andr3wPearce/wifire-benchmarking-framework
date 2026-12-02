@@ -48,12 +48,12 @@ one thing (the ignition source) isolate what that one thing did.
 
 ### What the split fixes
 
-* **The domain leaks the answer.** A case without `domain_wgs84` gets the reference
-  perimeter's bounding box plus 5 km, so the landscape is cut around where the fire
-  actually went. Rule: a modeling workflow never reads observation facts. The domain
-  comes from something known at ignition (the ignition point plus a radius, or a fixed
-  extent), and methods never receive the case's `reference`. Harmless for a
-  retrospective demo; it matters the moment anything is called predictive.
+* **The domain leaked the answer (fixed).** A case without `domain_wgs84` used to get
+  the reference perimeter's bounding box plus 5 km, so the landscape was cut around
+  where the fire actually went. Now the domain is the ignition points' bounding box
+  plus `domain_buffer_km` (default 10 km, the same for every fire), and sources,
+  methods and the model get the case without `reference`. Rule kept for the split: a
+  modeling workflow never reads observation facts.
 * **Scores at different resolutions aren't comparable today.** The reference is
   rasterized on the workflow's grid, so a 30 m and a 90 m workflow are scored against
   different reference rasters, and coarse grids inflate IoU. The scoring grid belongs

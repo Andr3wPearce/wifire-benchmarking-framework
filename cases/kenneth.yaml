@@ -7,7 +7,7 @@ incident: KENNETH
 t0: "2025-01-09T22:39:23Z"          # simulation clock zero (UTC): the earliest of the fire's three IRWIN
                                      # records (2025-CALAC-012267; also 2025-CAVNC-003155, 2025-CALFD-000003)
 window_h: 24
-# no domain_wgs84: the domain is the reference perimeter's bounding box + domain_buffer_km (5 km)
+# no domain_wgs84: the domain is the ignition points' bounding box + domain_buffer_km (10 km)
 
 ignitions:
   reported:                          # the geopackage Centers layer (fire_start)

@@ -348,13 +348,13 @@ def _score_asset(metric: str):
         def build(tmp: Path) -> dict:
             if why := _upstream_unavailable(needs):
                 raise _Unavailable(why)
-            step = {"block": metric, "kind": "metric", "case": fire["run"]["run_json"]["case"], "params": {},
+            step = {"block": metric, "kind": "metric", "case": fire["reference"]["payload"]["case"], "params": {},
                     "inputs": {"prediction": str(ART / needs["prediction"] / "prediction"),
                                "reference": str(ART / needs["reference"])}}
             _run_step(context, step, tmp)
             return json.loads((tmp / "score.json").read_text())
         path = fire["scores"][metric]
-        done, reused = _materialize(context, path, fire["run"]["run_json"]["case"], build)
+        done, reused = _materialize(context, path, fire["reference"]["payload"]["case"], build)
         return dg.MaterializeResult(metadata=_provenance(done, reused, path, path.rsplit("-", 1)[-1]))
     return _s
 

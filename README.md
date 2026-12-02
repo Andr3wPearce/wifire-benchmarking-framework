@@ -24,7 +24,7 @@ metadata links to its raster.
 |---|---|---|
 | **Blocks** | `blocks/<kind>/` | One per model, data source, method, reference or metric: a manifest (`<name>.yaml`: what it consumes and produces, its parameters with types, defaults, ranges and rationale, its image) and its code next to it (`<name>.py`). Adding a model is adding a block. ([blocks/README.md](blocks/README.md)) |
 | **Workflows** | `workflows/*.yaml` | A recipe: one source per input slot (plus methods that alter it), one model with fixed parameters, a reference block, metrics, the grid resolution. No fire in it. Another version of a recipe is another workflow. |
-| **Cases** | `cases/*.yaml` | A fire's facts: t0, weather window, CRS, domain (or derived from the reference perimeter), its ignition points, its reference perimeter (a file or a hosted URL). ([cases/README.md](cases/README.md)) |
+| **Cases** | `cases/*.yaml` | A fire's facts: t0, weather window, CRS, domain (or derived from the ignition points + `domain_buffer_km`), its ignition points, its reference perimeter (a file or a hosted URL). ([cases/README.md](cases/README.md)) |
 | **Conventions** | `docs/conventions.md` | One answer to every question models disagree on (orientation, wind direction, units, time, grid). Sources convert into them, model adapters convert out of them, and every artifact is checked against them before it is accepted. |
 | **Identity** | `src/bench/wstc.py` | Every artifact is stored under a hash of everything that determines it. Finished work is reused across runs and workflows, and changing anything that matters changes the hash, so nothing stale is ever served. |
 

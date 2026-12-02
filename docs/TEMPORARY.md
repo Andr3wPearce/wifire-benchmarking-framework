@@ -25,5 +25,5 @@ Tag new temporary code the same way, on the line (or the comment above it).
 | One Dagster run per fire | fine for a few fires; WSTC allows 4 runs at once for everyone | batch many fires into one run |
 | Runs are launched from the notebook | there is no API yet | the API takes "workflow X on fires A, B, C" |
 | FARSITE, WindNinja, WRF-Fire have manifests only | not implemented | a workflow naming them is rejected by the resolver with the reason |
-| Prediction and ignition identities hash more of the case than they read | the prediction hashes the whole case (incl. `reference` and every `ignitions` entry); the ignition slot's `CASE_KEYS` include all `ignitions` | hash only what each step reads (the chosen ignition; no reference in the prediction), so fixing `observed_utc` or adding an ignition point doesn't rerun the model |
+| Prediction and ignition identities hash more of the case than they read | the prediction hashes the whole modeling case, incl. every `ignitions` entry (not `reference`: modeling never sees it); the ignition slot's `CASE_KEYS` include all `ignitions` | hash only the chosen ignition. Adding a point still moves the derived domain (bounding box of all points), unless the case sets `domain_wgs84` |
 | Station wind is uniform over the domain | no WindNinja | gridded wind (the ELMFIRE adapter already reads it) |

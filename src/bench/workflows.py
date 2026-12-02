@@ -6,12 +6,15 @@ the grid resolution. Testing a different version of a recipe means writing a
 different workflow. Its name is its file name, so a copy never clashes.
 
 A **case** is one fire: its incident name, simulation clock zero (t0), weather
-window, CRS, domain (or a reference perimeter to derive it from), its ignition
-points and its reference perimeter. Cases are data; workflows run on any of them.
+window, CRS, domain (or ignition points to derive it from), its ignition points
+and its reference perimeter. Cases are data; workflows run on any of them.
+
+Modeling never sees observations: the domain comes from what is known at ignition
+(never the reference perimeter), and modeling steps get the case without its
+`reference` (`modeling_case`). Only the reference and scoring steps read it.
 """
 from __future__ import annotations
 
-import json
 import math
 from pathlib import Path
 
@@ -23,7 +26,8 @@ WORKFLOW_SECTIONS = ["grid", "inputs", "model", "reference", "metrics"]
 CASE_FIELDS = ["incident", "t0"]
 CASES_DIR = ROOT / "cases"
 DEFAULT_CRS = "EPSG:5070"             # CONUS Albers; a case outside the lower 48 sets its own
-DEFAULT_BUFFER_KM = 5.0               # domain = reference perimeter's bounding box + this
+DEFAULT_BUFFER_KM = 10.0              # domain = the ignition points' bounding box + this
+OBSERVATION_KEYS = ["reference"]      # case facts only the reference and scoring steps may read
 
 
 def load_workflow(path: Path) -> dict:
@@ -81,36 +85,34 @@ def reference_text(case: dict) -> str | None:
 
 
 def domain_wgs84(case: dict) -> list[float] | None:
-    """The case's domain [W, S, E, N]: given explicitly, or the reference perimeter's
-    bounding box plus `domain_buffer_km`. None if neither is available."""
+    """The case's domain [W, S, E, N]: given explicitly, or the bounding box of the case's
+    ignition points plus `domain_buffer_km` (default DEFAULT_BUFFER_KM). Every ignition
+    point counts, so every recipe on the fire gets the same domain (and shares the
+    landscape). Never derived from the reference perimeter: that would tell the model
+    where the fire went. None if the case has neither."""
     if case.get("domain_wgs84"):
         return [float(v) for v in case["domain_wgs84"]]
-    text = reference_text(case)
-    if text is None:
+    points = [(float(i["lon"]), float(i["lat"])) for i in (case.get("ignitions") or {}).values()]
+    if not points:
         return None
-    fc = json.loads(text)
-    xs, ys = [], []
-
-    def walk(c):
-        if isinstance(c[0], (int, float)):
-            xs.append(c[0]); ys.append(c[1])
-        else:
-            for sub in c:
-                walk(sub)
-    for f in fc["features"] if fc.get("type") == "FeatureCollection" else [fc]:
-        walk(f["geometry"]["coordinates"])
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
     buf_km = float(case.get("domain_buffer_km", DEFAULT_BUFFER_KM))
     lat = (min(ys) + max(ys)) / 2
     dlat, dlon = buf_km / 111.0, buf_km / (111.0 * math.cos(math.radians(lat)))
     return [round(min(xs) - dlon, 5), round(min(ys) - dlat, 5), round(max(xs) + dlon, 5), round(max(ys) + dlat, 5)]
 
 
+def modeling_case(case: dict) -> dict:
+    """The case as modeling (sources, methods, the model) sees it: without observations."""
+    return {k: v for k, v in case.items() if k not in OBSERVATION_KEYS}
+
+
 def case_for_workflow(case: dict, workflow: dict) -> dict:
     """The case as the blocks see it: the fire's facts plus the recipe's grid resolution.
-    Raises ValueError if the case can't be gridded (no domain and no readable reference)."""
+    Raises ValueError if the case can't be gridded (no domain and no ignition points)."""
     domain = domain_wgs84(case)
     if domain is None:
-        raise ValueError(f"case {case['name']!r} has no domain_wgs84 and no local reference file to derive it from")
+        raise ValueError(f"case {case['name']!r} has no domain_wgs84 and no ignition points to derive it from")
     return {"incident": case["incident"], "name": case["name"], "crs": case["crs"],
             "resolution_m": workflow["grid"]["resolution_m"], "t0": case["t0"],
             "window_h": case["window_h"], "domain_wgs84": domain,

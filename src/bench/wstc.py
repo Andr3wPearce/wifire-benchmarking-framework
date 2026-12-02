@@ -38,7 +38,7 @@ from pathlib import Path
 
 from .registry import BLOCKS, ROOT
 from .resolver import resolve
-from .workflows import case_for_workflow, load_cases, load_workflow, reference_text
+from .workflows import case_for_workflow, load_cases, load_workflow, modeling_case, reference_text
 
 UPLOAD_LIMIT = 5_000_000                     # bytes; the WSTC server's limit per uploaded file
 TEMPLATE = ROOT / "deploy" / "wstc" / "template_workflow.py"
@@ -184,8 +184,10 @@ def block_code_hash(block: str) -> str:
 
 
 def _case_for(slot: str, case: dict) -> dict:
+    """The case facts a slot's identity hashes. A slot not listed gets the whole modeling
+    case (never the reference: only the reference slot reads observations)."""
     keys = CASE_KEYS.get(slot)
-    return {k: case[k] for k in keys} if keys is not None else case
+    return {k: case[k] for k in keys} if keys is not None else modeling_case(case)
 
 
 # --------------------------------------------------------------------------- #
@@ -195,6 +197,7 @@ def _plan_one_fire(workflow: dict, case: dict, me: str, ref_text: str | None) ->
     """One fire's steps, run and scores, with their identities and artifact paths."""
     plan = resolve(workflow, case)
     inc, wf = case["name"], plan["workflow"]
+    blind = modeling_case(case)                   # what sources, methods and the model see
     steps, prev_by_slot = {}, {}
     for slot, slot_steps in plan["slots"].items():
         prev = None
@@ -206,7 +209,7 @@ def _plan_one_fire(workflow: dict, case: dict, me: str, ref_text: str | None) ->
             steps[st["step"]] = {
                 "name": st["step"], "slot": slot, "block": block, "kind": st["kind"], "reason": st.get("reason"),
                 "identity": identity, "path": f"{inc}/{slot}/{block}-{identity}",
-                "payload": {"block": block, "kind": st["kind"], "case": case, "version": st.get("version"),
+                "payload": {"block": block, "kind": st["kind"], "case": blind, "version": st.get("version"),
                             "params": st.get("params", {}), "selection": st.get("selection", {})},
                 "after": prev and prev["name"], "input_paths": {"in": prev["path"]} if prev else {}}
             prev = steps[st["step"]]
@@ -219,12 +222,12 @@ def _plan_one_fire(workflow: dict, case: dict, me: str, ref_text: str | None) ->
                  "payload": {"block": ref_block, "kind": "reference", "case": case, "params": {}}}
 
     m = plan["model"]
-    pid = _h({"model": m["block"], "version": m["version"], "params": m["params"], "case": case,
+    pid = _h({"model": m["block"], "version": m["version"], "params": m["params"], "case": blind,
               "inputs": {s: t["identity"] for s, t in prev_by_slot.items()}, "code": block_code_hash(m["block"])})
     inputs = {s: t["path"] for s, t in prev_by_slot.items()}
     run = {"identity": pid, "path": f"{inc}/runs/{m['block']}-{pid}", "input_paths": inputs,
            "input_steps": {s: t["name"] for s, t in prev_by_slot.items()},
-           "run_json": {"model": m["block"], "block_version": m["version"], "run_id": pid, "case": case,
+           "run_json": {"model": m["block"], "block_version": m["version"], "run_id": pid, "case": blind,
                         "params": m["params"], "inputs": inputs}}
     scores = {}
     for metric in plan["metrics"]:
