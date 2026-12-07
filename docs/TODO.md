@@ -73,6 +73,17 @@ Detail: `docs/next_steps.md` §2 to §5.
 ## Raised, not discussed
 Noted so they aren't lost; drop any that don't matter.
 
+- [ ] **LANDFIRE release newer than the fire.** A release maps disturbances up to
+      its year, so a release from the fire's year or later can already show the
+      fire's own burn scar in the fuels (the answer leaking in, like the old domain).
+      Seasonal FBFM40 exists only for LF2025 (the "26" seasons), so it's only safe
+      for fires after that release. Decide the rule (refuse in the resolver? which
+      year counts: release year or disturbance year?) before anyone runs LF2025 on
+      a 2025 fire. Defaults today: LF2024 on 2025 fires, which is fine.
+      Seen on Hughes (2026-12-02 test): LF2025 summer seasonal (SU26) maps the
+      burn scar around the ignition as grass where LF2024 has shrub, and IoU went
+      from 0.355 (LF2024) to 0.417, at least partly from the leak.
+
 - [ ] **Ignition comparison confounds location and time.** ELMFIRE starts each
       ignition at its own `time_min` after t0 (Hughes: reported ~3 min, NGFS ~4,
       CAL FIRE ~16), so a later ignition burns less before the observation for

@@ -20,6 +20,7 @@ WIND_DIRECTION = "degrees clockwise from grid north, direction the wind blows FR
 # such as LANDFIRE canopy cover in % or bulk density x100
 VALUE_RANGES = {
     "fuel_model_fbfm40": (91, 204),
+    "fuel_model_fbfm13": (1, 99),
     "elevation": (-500.0, 9000.0),
     "canopy_cover": (0.0, 1.0),
     "canopy_height": (0.0, 120.0),

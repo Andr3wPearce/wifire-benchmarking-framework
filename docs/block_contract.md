@@ -36,9 +36,8 @@ One `step.json`:
 {"block": "landfire", "kind": "source", "version": "2024",
  "case": {"incident": "HUGHES", "name": "hughes", "crs": "EPSG:5070", "resolution_m": 30,
           "t0": "2025-01-22T18:37:24Z", "window_h": 24, "domain_wgs84": [-118.70, 34.48, -118.45, 34.68],
-          "ignitions": {"reported": {"lat": 34.553, "lon": -118.567, "time_utc": "...", "source": "..."}},
-          "reference": {"file": "references/hughes_perimeter.geojson", "observed_utc": "2025-01-22T21:04:31Z"}},
- "params": {}, "selection": {"layers": ["fbfm40", "cc", "ch", "cbh", "cbd", "elevation"]},
+          "ignitions": {"reported": {"lat": 34.553, "lon": -118.567, "time_utc": "...", "source": "..."}}},
+ "params": {"season": ""}, "selection": {"layers": ["fbfm40", "cc", "ch", "cbh", "cbd", "elevation"]},
  "inputs": {"in": "<absolute dir of the previous step in the chain>"},
  "out_dir": "<absolute dir to write>"}
 ```
@@ -49,7 +48,8 @@ One `step.json`:
 * `inputs`: `in` for a method or an automatic step; `file` for the reference;
   `prediction` and `reference` for a metric.
 * `case` is the fire's facts (cases/<fire>.yaml) plus the workflow's grid
-  resolution: the case grid, t0, its ignition points, its reference.
+  resolution: the case grid, t0, its ignition points. Only the reference step and
+  metrics also get `case.reference`; sources, methods and the model never see it.
 * The block writes canonical artifacts (below) into `out_dir` and returns a
   summary; `run_block` adds `provenance.json` with the block, version,
   params, selection, timing and summary. Metrics write `score.json`.
@@ -87,7 +87,8 @@ the case's `domain_wgs84` projected and snapped outward to whole cells), in
 
 | Slot | Files | Units |
 |---|---|---|
-| landscape | `fuel_model_fbfm40.tif` | FBFM40 code (91–204) |
+| landscape | `fuel_model_fbfm40.tif` | FBFM40 code (91–204); seasonal FBFM40 lands here too |
+| | `fuel_model_fbfm13.tif` | FBFM13 code (1–13, non-burnable 91–99); only if a workflow asks for it |
 | | `elevation.tif` | m |
 | | `canopy_cover.tif` | fraction 0–1 |
 | | `canopy_height.tif`, `canopy_base_height.tif` | m |

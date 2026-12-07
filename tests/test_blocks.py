@@ -225,3 +225,76 @@ def test_quick_looks_show_each_step_and_change_no_data(tmp_path, landscape):
     said = []
     quicklook.guarded(said.append, lambda: 1 / 0)
     assert said and "ZeroDivisionError" in said[0]
+
+
+class _FakeLFPS:
+    """Stands in for the LANDFIRE Product Service: remembers what was asked for and
+    returns one multiband GeoTIFF (named bands) covering the case domain."""
+    def __init__(self, tif: bytes):
+        self.tif, self.asked = tif, None
+
+    def get(self, url, params=None, timeout=None):
+        import io
+        import zipfile
+        from types import SimpleNamespace
+        if url.endswith("/submit"):
+            self.asked = params
+            return SimpleNamespace(status_code=200, headers={"content-type": "application/json"},
+                                   json=lambda: {"jobId": "job1"}, text="")
+        if url.endswith("/status"):
+            return SimpleNamespace(json=lambda: {"status": "Succeeded", "outputFile": "https://lfps/out.zip"})
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("job1.tif", self.tif)
+        return SimpleNamespace(content=buf.getvalue())
+
+
+def _lfps_tif(tmp_path, products):
+    """A multiband tif in EPSG:5070 a little larger than the case grid, one band per product."""
+    import rasterio
+    from rasterio.transform import from_origin
+    grid, shape = conventions.case_grid(CASE)
+    h, w = shape[0] + 40, shape[1] + 40
+    values = {"FBFM40": 142, "FBFM13": 4, "CC": 40, "CH": 100, "CBH": 20, "CBD": 10, "Elev": 500}
+    path = tmp_path / "lfps.tif"
+    with rasterio.open(path, "w", driver="GTiff", height=h, width=w, count=len(products), dtype="int16",
+                       crs="EPSG:5070", transform=from_origin(grid.c - 600, grid.f + 600, 30, 30),
+                       nodata=-9999) as dst:
+        for i, p in enumerate(products, 1):
+            code = p.split("_")[1]
+            band = np.full((h, w), values[code], "int16")
+            if code.startswith("FBFM"):
+                band[:, w // 2:w // 2 + 3] = 91                # a road down the middle
+            dst.write(band, i)
+            dst.set_band_description(i, p)
+    return path.read_bytes()
+
+
+def test_landfire_seasonal_fbfm40_and_fbfm13(tmp_path, monkeypatch):
+    import landfire
+    layers = ["fbfm40", "fbfm13", "cc", "ch", "cbh", "cbd", "elevation"]
+    products = [landfire.lfps_product(l, "2025", "SU26") for l in layers]
+    assert products[:2] == ["LF2025_FBFM40_SU26", "LF2025_FBFM13"]      # only FBFM40 is seasonal
+    assert products[-1] == "LF2020_Elev"
+    fake = _FakeLFPS(_lfps_tif(tmp_path, products))
+    monkeypatch.setattr(landfire, "session", lambda: fake)
+    monkeypatch.setenv("BENCH_LFPS_EMAIL", "test@example.org")
+
+    out = tmp_path / "landfire"
+    summary = run_block("landfire", out, version="2025", params={"season": "su26"},   # case-insensitive
+                        selection={"layers": layers})
+    assert fake.asked["Layer_List"] == ";".join(products)
+    assert summary["season"] == "SU26"
+    assert set(np.unique(kit.read_tif(out / "fuel_model_fbfm40.tif"))) == {91, 142}
+    assert set(np.unique(kit.read_tif(out / "fuel_model_fbfm13.tif"))) == {91, 4}
+    assert float(kit.read_tif(out / "canopy_cover.tif").max()) == pytest.approx(0.4)
+    md = (out / "quicklook.md").read_text()
+    assert "LF2025_FBFM40_SU26" in md and "shrub (SH)" in md and "shrub (FM4-7)" in md and "FM4 (4)" in md
+    assert (out / "quicklook.png").exists()
+
+    # the default is unchanged: the regular release, no FBFM13
+    assert landfire.lfps_product("fbfm40", "2024") == "LF2024_FBFM40"
+    with pytest.raises(ValueError, match="seasonal code"):
+        landfire.check_season("summer", layers)
+    with pytest.raises(ValueError, match="don't include"):
+        landfire.check_season("SU26", ["fbfm13", "elevation"])

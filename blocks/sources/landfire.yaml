@@ -6,8 +6,12 @@ description: >
   LANDFIRE fuels, canopy and elevation for the case domain, from the LANDFIRE
   Product Service (LFPS). LFPS clips and projects on its side; the block puts
   every layer on the case grid and converts LANDFIRE's scaled integers to SI.
+  Layers (the workflow's `layers:`): fbfm40, fbfm13, cc, ch, cbh, cbd, elevation;
+  fbfm13 only when asked for. `season` swaps FBFM40 for LANDFIRE's seasonal
+  FBFM40, still written as fuel_model_fbfm40.tif.
 produces:
 - fuel_model_fbfm40
+- fuel_model_fbfm13
 - canopy_cover
 - canopy_height
 - canopy_base_height
@@ -16,5 +20,7 @@ produces:
 native:
   crs: EPSG:5070                  # requested from LFPS in the case CRS, so no reproject step
   resolution_m: 30
+params:
+  season: {type: str, default: "", rationale: "LFPS seasonal FBFM40 code, e.g. SU26 (lfps.usgs.gov/api/products, theme Seasonal Fuels; only for the matching LANDFIRE release, LF2025 for the 26 seasons); empty = the regular release"}
 execution:
   image: core
