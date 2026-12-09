@@ -54,7 +54,7 @@ FRAMEWORK_CODE = [ROOT / "src" / "bench" / "conventions.py", ROOT / "src" / "ben
 CASE_KEYS = {
     "landscape": ["crs", "resolution_m", "domain_wgs84"],
     "weather": ["crs", "resolution_m", "domain_wgs84", "t0", "window_h"],
-    "moisture": [],
+    "moisture": ["domain_wgs84", "t0"],          # where and when (FEMS reads the nearest RAWS at t0)
     "ignition": ["crs", "t0", "ignitions"],
     "reference": ["crs", "resolution_m", "domain_wgs84", "reference"],
 }

@@ -298,3 +298,58 @@ def test_landfire_seasonal_fbfm40_and_fbfm13(tmp_path, monkeypatch):
         landfire.check_season("summer", layers)
     with pytest.raises(ValueError, match="don't include"):
         landfire.check_season("SU26", ["fbfm13", "elevation"])
+
+
+class _FakeFEMS:
+    """Stands in for FEMS's GraphQL API: two RAWS near the case, the nearest with no recent
+    output (it should be skipped), the other with hourly NFDRS output around t0."""
+    def __init__(self):
+        lat, lon = IGNITION
+        self.stations = [
+            {"station_id": 1, "station_name": "NEAR BUT SILENT", "latitude": 34.56, "longitude": -118.58,
+             "elevation": 500, "fuel_models": [{"fuel_model": "Y"}]},
+            {"station_id": 2, "station_name": "FARTHER", "latitude": 34.60, "longitude": -118.60,
+             "elevation": 600, "fuel_models": [{"fuel_model": "Y"}, {"fuel_model": "V"}]},
+            {"station_id": 3, "station_name": "NO FUEL MODEL Y", "latitude": lat, "longitude": lon,
+             "elevation": 600, "fuel_models": [{"fuel_model": "V"}]}]
+
+    def post(self, url, json=None, timeout=None):
+        from types import SimpleNamespace
+        q, v = json["query"], json.get("variables") or {}
+        if "stationMetaData" in q:
+            data = {"stationMetaData": {"data": self.stations}}
+        else:
+            rows = []
+            if v["sid"] == "1":       # last output a day before t0: stale
+                rows = [self._row("2025-01-21T18:00:00Z", 9.0)]
+            elif v["sid"] == "2":     # hourly 15:00 .. 21:00 UTC; t0 is 18:53
+                rows = [self._row(f"2025-01-22T{h:02d}:00:00Z", 10.0 - h / 4) for h in range(15, 22)]
+                rows.append({**self._row("2025-01-22T18:00:00Z", 1.0), "nfdr_type": "F"})   # a forecast: ignored
+            data = {"nfdrsObs": {"data": rows}}
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: {"data": data})
+
+    @staticmethod
+    def _row(when, one_hr):
+        return {"observation_time": when, "nfdr_type": "O", "quality_code": 0, "fuel_model": "Y",
+                "one_hr_tl_fuel_moisture": one_hr, "ten_hr_tl_fuel_moisture": 8.0, "hun_hr_tl_fuel_moisture": 10.0,
+                "herbaceous_lfi_fuel_moisture": 30.0, "woody_lfi_fuel_moisture": 60.0}
+
+
+def test_fems_moisture_takes_the_last_output_before_t0_from_the_nearest_station_with_one(tmp_path, monkeypatch):
+    import fems_moisture
+    fake = _FakeFEMS()
+    monkeypatch.setattr(fems_moisture, "session", lambda: fake)
+    out = tmp_path / "moisture"
+    summary = run_block("fems_moisture", out, params={"fuel_model": "Y", "station": "", "max_km": 60.0})
+    moist = json.loads((out / "fuel_moisture.json").read_text())
+    # station 1 is skipped (stale), station 3 has no fuel model Y; 18:00 is the last hour <= t0 (18:53)
+    assert summary["station"].startswith("2 FARTHER") and summary["output_utc"] == "2025-01-22T18:00:00Z"
+    assert moist == {"dead_1h": 0.055, "dead_10h": 0.08, "dead_100h": 0.1, "live_herbaceous": 0.3, "live_woody": 0.6}
+    meta = json.loads((out / "fems_station.json").read_text())
+    assert all(h["time_utc"] <= "2025-01-22T18:53" for h in meta["hours_before_t0"])   # nothing after t0
+    assert "FARTHER" in (out / "quicklook.md").read_text()
+
+    fake.stations = fake.stations[:1]            # only the silent station: unavailable, not an error
+    with pytest.raises(kit.Unavailable, match="no FEMS RAWS"):
+        runner.execute({"block": "fems_moisture", "case": CASE, "out_dir": str(tmp_path / "none"),
+                        "params": {"fuel_model": "Y", "station": "", "max_km": 60.0}}, lambda *_: None)

@@ -5,7 +5,7 @@ folder for its kind. Adding a model, source, method or metric means adding a blo
 here, not changing the framework.
 
 ```
-sources/      fill an input slot: landfire, station_wind, fixed_moisture, case_ignition
+sources/      fill an input slot: landfire, station_wind, fixed_moisture, fems_moisture, case_ignition
 methods/      alter a slot's data, by any means (a rule, an ML model, ...): roads_override;
               reproject (the resolver inserts it
               itself, so it has code but no manifest); windninja (manifest only)

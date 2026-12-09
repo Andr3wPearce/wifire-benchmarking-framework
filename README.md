@@ -64,7 +64,7 @@ reason, instead of failing.
 
 ```
 blocks/              one folder per kind; each block is <name>.yaml (manifest) + <name>.py (code)
-  sources/           landfire, station_wind, fixed_moisture, case_ignition
+  sources/           landfire, station_wind, fixed_moisture, fems_moisture, case_ignition
   methods/           alter a slot's data: roads_override, reproject (inserted by the resolver; no
                      manifest), windninja*
   models/            elmfire (the pyretechnics adapter), farsite*, wrf_fire*

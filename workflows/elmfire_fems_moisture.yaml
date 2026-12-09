@@ -1,0 +1,28 @@
+# ELMFIRE from the reported ignition point, on LANDFIRE 2024 fuels with a roads override,
+# hourly wind from the nearest ASOS station (uniform; no WindNinja yet) and fuel moisture
+# from FEMS: the nearest RAWS's NFDRS dead and live moisture at t0. The same recipe as
+# elmfire_reported_ignition.yaml except for moisture, so the two compare moisture alone.
+#
+# A workflow is a recipe: one source per input slot, one model with fixed parameters.
+# No fire in it: cases/ holds the fires, and the request picks which ones to run.
+# A different version of the recipe is a different workflow (see elmfire_ngfs_ignition.yaml).
+
+grid:
+  resolution_m: 30                  # the working grid's cell size (LANDFIRE's native)
+
+inputs:
+  landscape:
+    source: {block: landfire, version: "2024", layers: [fbfm40, cc, ch, cbh, cbd, elevation]}
+    methods:                        # applied in order to the source's output
+      - {block: roads_override}
+  weather:
+    source: {block: station_wind}
+  moisture:
+    source: {block: fems_moisture}   # nearest RAWS's NFDRS output at t0
+  ignition:
+    source: {block: case_ignition, params: {which: reported}}
+
+model: {block: elmfire, params: {duration_min: 180}}   # scored at each reference's observation time (<= 180 min)
+
+reference: {block: final_perimeter}           # the case's reference perimeter
+metrics: [{block: iou}, {block: area_bias}]

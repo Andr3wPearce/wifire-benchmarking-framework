@@ -1,0 +1,17 @@
+name: fems_moisture
+kind: source
+slot: moisture
+description: >
+  Dead 1/10/100 h and live herbaceous/woody fuel moisture at t0 from the nearest
+  RAWS in FEMS (USDA Fire Environment Mapping System): the station's last hourly
+  NFDRS 2016 output at or before t0. Model outputs at the station, not measured
+  samples; uniform over the domain and constant over the run. Foliar moisture is
+  not in NFDRS (the model adapter's default applies).
+produces:
+- fuel_moisture
+params:
+  fuel_model: {type: str, default: "Y", rationale: "NFDRS 2016 fuel model whose output is used (V, W, X, Y, Z); dead moisture barely depends on it"}
+  station: {type: str, default: "", rationale: "FEMS station id (e.g. 45426); empty = nearest with output"}
+  max_km: {type: float, default: 60, range: [5, 150], rationale: farthest station considered}
+execution:
+  image: core
